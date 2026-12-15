@@ -188,3 +188,22 @@ button:focus-visible, summary:focus-visible, .button:focus-visible {
 /* Breathing room between a card's options and its action buttons */
 .card > .row { margin-top: 18px; }
 .card > .row:first-child { margin-top: 0; }
+
+/* Link back to the personal site, styled like its w. logo */
+.site-link {
+  margin-left: auto;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #0a0a0f;
+  color: #e8e8ec;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.site-link:hover { background: #24242c; }
+.site-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

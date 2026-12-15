@@ -3,6 +3,7 @@
 
 const SELECTOR = [
   'header button',
+  'header a',
   'main button:not(:disabled)',
   'main summary',
   'main select',

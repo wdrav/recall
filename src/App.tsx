@@ -236,6 +236,7 @@ export default function App() {
         )}
         <button className="brand" onClick={home}>Recall</button>
         {screen.name === 'home' && <span className="muted small">memory technique trainer</span>}
+        <a className="site-link" href="https://will.dravenstott.com" aria-label="will.dravenstott.com" title="will.dravenstott.com">w.</a>
       </header>
       <main>{body}</main>
       <footer className="muted small">Techniques inspired by <i>Unlimited Memory</i> by Kevin Horsley, explained in our own words. Faces are AI-generated people who don't exist, from the <a href="https://github.com/SelfishGene/SFHQ-dataset">SFHQ dataset</a> (MIT licence).</footer>
