@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppData, DrillKind, SessionResult, Settings } from './storage'
-import { DRILL_LABEL, TECHNIQUE_LABEL, dueReviews, load, nextReviewAt, save } from './storage'
+import { DRILL_LABEL, TECHNIQUE_LABEL, dueReviews, load, mergeData, nextReviewAt, save } from './storage'
 import { WordsDrill } from './drills/WordsDrill'
 import { NamesDrill } from './drills/NamesDrill'
 import { NumbersDrill } from './drills/NumbersDrill'
@@ -9,6 +9,8 @@ import { NBackDrill } from './drills/NBackDrill'
 import { Palaces } from './pages/Palaces'
 import { Progress } from './pages/Progress'
 import { Review } from './pages/Review'
+import { Profile } from './pages/Profile'
+import { loadCloud, saveCloud, watchAccount, type Account } from './cloud'
 import { Card } from './components/ui'
 import { installArrowNav } from './keyboardNav'
 
@@ -17,6 +19,7 @@ type Screen =
   | { name: 'drill'; drill: DrillKind }
   | { name: 'palaces' }
   | { name: 'progress' }
+  | { name: 'profile' }
   | { name: 'review'; sessionId: string; index: number }
   | { name: 'saved'; result: SessionResult }
 
@@ -46,6 +49,36 @@ export default function App() {
   }, [confirmLeave])
 
   useEffect(() => { save(data) }, [data])
+
+  // Account sync: on sign-in, merge this browser's data with the account's, then keep the account up to date.
+  const [account, setAccount] = useState<Account | null>(null)
+  const [syncState, setSyncState] = useState('')
+  const syncedFor = useRef<string | null>(null)
+  useEffect(() => watchAccount((a) => setAccount((prev) => (prev?.id === a?.id ? prev : a))), [])
+  useEffect(() => {
+    syncedFor.current = null
+    if (!account) return
+    let cancelled = false
+    setSyncState('syncing…')
+    loadCloud(account)
+      .then((cloud) => {
+        if (cancelled) return
+        setData((d) => (cloud ? mergeData(d, cloud) : d))
+        syncedFor.current = account.id
+        setSyncState('synced')
+      })
+      .catch((e: Error) => !cancelled && setSyncState(`not synced: ${e.message}`))
+    return () => { cancelled = true }
+  }, [account])
+  useEffect(() => {
+    if (!account || syncedFor.current !== account.id) return
+    const t = setTimeout(() => {
+      saveCloud(account, data)
+        .then(() => setSyncState('synced'))
+        .catch((e: Error) => setSyncState(`not synced: ${e.message}`))
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [data, account, syncState])
   useEffect(() => installArrowNav(), [])
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
 
@@ -128,6 +161,9 @@ export default function App() {
         />
       )
       break
+    case 'profile':
+      body = <Profile data={data} account={account} syncState={syncState} onSignedIn={setAccount} />
+      break
     case 'review': {
       const session = data.sessions.find((s) => s.id === screen.sessionId)
       body = session ? (
@@ -207,6 +243,7 @@ export default function App() {
           <div className="row">
             <button className="ghost" onClick={() => setScreen({ name: 'palaces' })}>Palaces</button>
             <button className="ghost" onClick={() => setScreen({ name: 'progress' })}>Progress</button>
+            <button className="ghost" onClick={() => setScreen({ name: 'profile' })}>{account ? account.username : 'Profile'}</button>
           </div>
           <p className="muted small center-text">{weekCount} session{weekCount === 1 ? '' : 's'} this week</p>
           <details className="card">

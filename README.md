@@ -28,6 +28,17 @@ Inspired by *Unlimited Memory* by Kevin Horsley. The techniques are explained in
 
 Faces in the Names & faces drill are AI-generated people who don't exist, cut from the sample images of the [Synthetic Faces High Quality (SFHQ) dataset](https://github.com/SelfishGene/SFHQ-dataset) by David Beniaguev, MIT licence. They are packed into `public/faces.jpg`.
 
+## Accounts (optional)
+
+Without setup, progress is saved in the browser only. To turn on username + password accounts that sync across devices:
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. SQL Editor → paste `supabase/schema.sql` → Run. This makes one row per user, locked by Row Level Security so people can only read and write their own.
+3. Authentication → Sign In / Providers → Email: turn **off** "Confirm email". Usernames are mapped to addresses on `users.recall.dravenstott.com`, and no email is ever sent.
+4. Project Settings → API: copy the Project URL and the `anon` public key into `src/config.ts`. Never use the `service_role` key here.
+
+Passwords are hashed and stored by Supabase Auth; the app never stores them. The Profile page shows a GitHub-style activity grid and streaks either way.
+
 ## Run it
 
 ```bash

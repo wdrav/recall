@@ -173,3 +173,22 @@ export const TECHNIQUE_LABEL: Record<Technique, string> = {
   code: 'Code drill',
   nback: 'Focus training',
 }
+
+/** Combine two copies of the data (this browser + the account) without losing anything. */
+export function mergeData(local: AppData, cloud: AppData): AppData {
+  const sessions = new Map<string, SessionResult>()
+  for (const s of [...local.sessions, ...cloud.sessions]) {
+    const prev = sessions.get(s.id)
+    // Keep the copy with more finished memory checks.
+    const done = (x?: SessionResult) => x?.reviews?.filter((r) => r.doneAt).length ?? 0
+    if (!prev || done(s) > done(prev)) sessions.set(s.id, s)
+  }
+  const palaces = new Map<string, Palace>()
+  for (const p of [...local.palaces, ...cloud.palaces]) palaces.set(p.id, p)
+  return {
+    version: 1,
+    sessions: [...sessions.values()].sort((a, b) => a.at - b.at),
+    palaces: [...palaces.values()],
+    settings: { ...local.settings, ...cloud.settings },
+  }
+}
