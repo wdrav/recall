@@ -30,6 +30,16 @@ const DAY = 24 * 3600 * 1000
 export default function App() {
   const [data, setData] = useState<AppData>(load)
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
+  const [confirmLeave, setConfirmLeave] = useState(false)
+
+  useEffect(() => {
+    setConfirmLeave(false)
+  }, [screen])
+  useEffect(() => {
+    if (!confirmLeave) return
+    const t = setTimeout(() => setConfirmLeave(false), 4000)
+    return () => clearTimeout(t)
+  }, [confirmLeave])
 
   useEffect(() => { save(data) }, [data])
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
@@ -176,8 +186,24 @@ export default function App() {
   return (
     <div className="app">
       <header>
+        {screen.name !== 'home' && (
+          <button
+            className={`back${confirmLeave ? ' warn' : ''}`}
+            aria-label="Back to home"
+            onClick={() => {
+              // Mid-drill, ask for a second tap so one stray tap doesn't throw away a round.
+              if ((screen.name === 'drill' || screen.name === 'review') && !confirmLeave) {
+                setConfirmLeave(true)
+                return
+              }
+              home()
+            }}
+          >
+            ← {confirmLeave ? 'Tap again to leave' : 'Back'}
+          </button>
+        )}
         <button className="brand" onClick={home}>Recall</button>
-        <span className="muted small">memory technique trainer</span>
+        {screen.name === 'home' && <span className="muted small">memory technique trainer</span>}
       </header>
       <main>{body}</main>
       <footer className="muted small">Techniques inspired by <i>Unlimited Memory</i> by Kevin Horsley, explained in our own words.</footer>

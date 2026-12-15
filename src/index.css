@@ -184,3 +184,8 @@ form { width: 100%; }
 .loci-edit { padding-left: 26px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .loci-edit li { display: flex; gap: 6px; }
 .loci-edit li input { flex: 1; }
+
+/* Sticky header with a back button available on every screen */
+header { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+.back { padding: 8px 12px; min-height: 40px; font-size: 15px; }
+.back.warn { border-color: var(--miss); color: var(--miss); }
