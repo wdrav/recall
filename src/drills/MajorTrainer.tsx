@@ -173,7 +173,7 @@ function MajorRounds({ mode, onDone, onExit }: { mode: Mode; onDone: (r: Session
             autoComplete="off"
             inputMode={mode === 'word-number' ? 'numeric' : 'text'}
             value={answer}
-            disabled={!!feedback}
+            readOnly={!!feedback}
             onChange={(e) => setAnswer(e.target.value)}
           />
         </form>
