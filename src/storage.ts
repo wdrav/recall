@@ -1,7 +1,7 @@
 // All data lives in this browser (localStorage). Export/import lets you back it up or move devices.
 
-export type DrillKind = 'words' | 'names' | 'numbers' | 'major'
-export type Technique = 'none' | 'link' | 'palace' | 'face-image' | 'major' | 'code'
+export type DrillKind = 'words' | 'names' | 'numbers' | 'major' | 'nback'
+export type Technique = 'none' | 'link' | 'palace' | 'face-image' | 'major' | 'code' | 'nback'
 
 /** What gets re-tested at 1 day and 7 days: enough to rebuild the recall screen. */
 export type ReviewPayload =
@@ -23,6 +23,27 @@ export interface ReviewCheck {
   score?: number
 }
 
+export interface NBackChannel {
+  hits: number
+  misses: number
+  falseAlarms: number
+}
+
+export interface NBackBlock {
+  n: number
+  position: NBackChannel
+  sound: NBackChannel
+}
+
+export interface NBackStats {
+  blocks: NBackBlock[]
+  maxN: number
+  avgN: number
+  /** Level to start at next time, after the last block's adjustment. */
+  nextN: number
+  warmup: boolean
+}
+
 export interface SessionResult {
   id: string
   drill: DrillKind
@@ -35,6 +56,9 @@ export interface SessionResult {
   notes?: string[]
   payload?: ReviewPayload
   reviews?: ReviewCheck[]
+  /** Set when a dual n-back warm-up ran right before this session. */
+  warmedUp?: boolean
+  nback?: NBackStats
 }
 
 export interface Palace {
@@ -43,10 +67,18 @@ export interface Palace {
   loci: string[]
 }
 
+export interface Settings {
+  /** Run 2 minutes of dual n-back before memory drills. */
+  warmup?: boolean
+  /** Speak the n-back letters aloud (otherwise show them). */
+  nbackSound?: boolean
+}
+
 export interface AppData {
   version: 1
   sessions: SessionResult[]
   palaces: Palace[]
+  settings?: Settings
 }
 
 const KEY = 'recall-data-v1'
@@ -132,6 +164,7 @@ export const DRILL_LABEL: Record<DrillKind, string> = {
   names: 'Names & faces',
   numbers: 'Numbers',
   major: 'Major system code',
+  nback: 'Dual n-back',
 }
 
 export const TECHNIQUE_LABEL: Record<Technique, string> = {
@@ -141,4 +174,5 @@ export const TECHNIQUE_LABEL: Record<Technique, string> = {
   'face-image': 'Name → image on face',
   major: 'Major system',
   code: 'Code drill',
+  nback: 'Focus training',
 }

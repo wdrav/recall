@@ -12,6 +12,7 @@ Inspired by *Unlimited Memory* by Kevin Horsley. The techniques are explained in
 | **Major system code** | Digits ↔ consonant sounds (0 = s/z, 1 = t/d, 2 = n …) in 3 levels | Making the number code automatic |
 | **Numbers** | Major system pairs → pictures → story or palace | Phone numbers, PINs, dates |
 | **Word lists** | Story link or memory palace, with a no-technique baseline | Lists, to-dos, speeches |
+| **Dual n-back** | Match a square's position and a spoken letter to n turns back; the level adapts per block | Focus and working memory. Optional 2-minute warm-up before memory drills, with Progress comparing scores with and without it |
 | **Palaces** | Build and edit your own routes | The places your palace drills use |
 
 ### How progress is tracked

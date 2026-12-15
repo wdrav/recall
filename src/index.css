@@ -189,3 +189,21 @@ form { width: 100%; }
 header { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-top: max(12px, env(safe-area-inset-top, 0px)); }
 .back { padding: 8px 12px; min-height: 40px; font-size: 15px; }
 .back.warn { border-color: var(--miss); color: var(--miss); }
+
+/* Dual n-back */
+.tile.wide { grid-column: 1 / -1; }
+.switch { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; margin: 0; cursor: pointer; }
+.switch input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: var(--accent); }
+.switch > span { display: flex; flex-direction: column; gap: 2px; }
+.nback-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, 360px); aspect-ratio: 1; margin: 0 auto; }
+.nback-grid .cell { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; display: grid; place-items: center; transition: background 80ms; }
+.nback-grid .cell.lit { background: var(--accent); border-color: var(--accent); }
+.nback-grid .count { font-size: 32px; font-weight: 800; color: var(--accent); }
+.nback-letter { text-align: center; font-size: 40px; font-weight: 800; min-height: 52px; line-height: 52px; }
+.nback-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nb { min-height: 76px; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.nb small { font-size: 12px; color: var(--muted); font-weight: 500; }
+.nb.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.nb.miss { background: var(--miss-bg); border-color: var(--miss); color: var(--miss); }
+.nb-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border); }
+.nb-stats b { min-width: 70px; }
