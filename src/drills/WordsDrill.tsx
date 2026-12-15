@@ -154,7 +154,7 @@ function WordsSession({
         <span>{fmtTime(elapsed)}</span>
       </div>
       <Card className="study">
-        {loci && <div className="locus">📍 {loci[i]}</div>}
+        {loci && <div className="locus">Stop {i + 1}: {loci[i]}</div>}
         <div className="big-word">{word}</div>
         {technique !== 'none' && (
           <>

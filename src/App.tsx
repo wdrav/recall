@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AppData, DrillKind, SessionResult, Settings } from './storage'
 import { DRILL_LABEL, TECHNIQUE_LABEL, dueReviews, load, nextReviewAt, save } from './storage'
 import { WordsDrill } from './drills/WordsDrill'
@@ -20,12 +20,12 @@ type Screen =
   | { name: 'review'; sessionId: string; index: number }
   | { name: 'saved'; result: SessionResult }
 
-const DRILLS: { drill: DrillKind; icon: string; blurb: string }[] = [
-  { drill: 'names', icon: '🙂', blurb: 'Meet people, then they come back in a different order.' },
-  { drill: 'major', icon: '🔢', blurb: 'Learn the digit-to-sound code until it is automatic.' },
-  { drill: 'numbers', icon: '📞', blurb: 'Memorize long numbers by turning them into pictures.' },
-  { drill: 'words', icon: '🏛️', blurb: 'Lists with the story link or your memory palace.' },
-  { drill: 'nback', icon: '🎯', blurb: 'Focus training: match squares and letters from n turns back.' },
+const DRILLS: { drill: DrillKind; blurb: string }[] = [
+  { drill: 'names', blurb: 'Meet people, then they come back in a different order.' },
+  { drill: 'major', blurb: 'Learn the digit-to-sound code until it is automatic.' },
+  { drill: 'numbers', blurb: 'Memorize long numbers by turning them into pictures.' },
+  { drill: 'words', blurb: 'Lists with the story link or your memory palace.' },
+  { drill: 'nback', blurb: 'Focus training: match squares and letters from n turns back.' },
 ]
 
 /** Drills the warm-up switch applies to: the ones that test remembering. */
@@ -51,6 +51,25 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
 
   const home = () => setScreen({ name: 'home' })
+  const inGame = screen.name === 'drill' || screen.name === 'review' || screen.name === 'warmup'
+  // Back button and Esc share this. Mid-game it takes two presses, so a stray one doesn't throw away a round.
+  const goBack = () => {
+    if (screen.name === 'home') return
+    if (inGame && !confirmLeave) {
+      setConfirmLeave(true)
+      return
+    }
+    home()
+  }
+  const goBackRef = useRef(goBack)
+  goBackRef.current = goBack
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.repeat) goBackRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const addResult = (r: SessionResult) => {
     const result = screen.name === 'drill' && screen.warmedUp ? { ...r, warmedUp: true } : r
     setData((d) => ({ ...d, sessions: [...d.sessions, result] }))
@@ -182,7 +201,7 @@ export default function App() {
         <div className="stack">
           {due.length > 0 && (
             <Card className="due">
-              <b>⏰ {due.length} memory check{due.length === 1 ? '' : 's'} due</b>
+              <b>{due.length} memory check{due.length === 1 ? '' : 's'} due</b>
               <p className="small">Recall what you learned earlier, without looking. This is how you find out what actually stuck.</p>
               {due.slice(0, 5).map(({ session, index }) => (
                 <button key={session.id + index} className="due-item" onClick={() => setScreen({ name: 'review', sessionId: session.id, index })}>
@@ -200,7 +219,6 @@ export default function App() {
               const last = lastFor(d.drill)
               return (
                 <button key={d.drill} className={`tile${d.drill === 'nback' ? ' wide' : ''}`} onClick={() => (d.drill === 'nback' ? setScreen({ name: 'drill', drill: 'nback' }) : openDrill(d.drill))}>
-                  <span className="tile-icon">{d.icon}</span>
                   <b>{DRILL_LABEL[d.drill]}</b>
                   <span className="small muted">{d.blurb}</span>
                   {last && <span className="small last">Last: {last.nback ? `${last.nback.maxN}-back` : `${last.score}/${last.total}`}</span>}
@@ -216,8 +234,8 @@ export default function App() {
             </span>
           </label>
           <div className="row">
-            <button className="ghost" onClick={() => setScreen({ name: 'palaces' })}>🏠 Palaces</button>
-            <button className="ghost" onClick={() => setScreen({ name: 'progress' })}>📈 Progress</button>
+            <button className="ghost" onClick={() => setScreen({ name: 'palaces' })}>Palaces</button>
+            <button className="ghost" onClick={() => setScreen({ name: 'progress' })}>Progress</button>
           </div>
           <p className="muted small center-text">{weekCount} session{weekCount === 1 ? '' : 's'} this week</p>
           <details className="card">
@@ -240,16 +258,9 @@ export default function App() {
           <button
             className={`back${confirmLeave ? ' warn' : ''}`}
             aria-label="Back to home"
-            onClick={() => {
-              // Mid-drill, ask for a second tap so one stray tap doesn't throw away a round.
-              if ((screen.name === 'drill' || screen.name === 'review' || screen.name === 'warmup') && !confirmLeave) {
-                setConfirmLeave(true)
-                return
-              }
-              home()
-            }}
+            onClick={goBack}
           >
-            ← {confirmLeave ? 'Tap again to leave' : 'Back'}
+            ← {confirmLeave ? 'Again to leave (tap or Esc)' : 'Back'}
           </button>
         )}
         <button className="brand" onClick={home}>Recall</button>

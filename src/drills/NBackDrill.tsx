@@ -231,7 +231,7 @@ export function NBackDrill({ warmup = false, startN, sound, onSoundChange, onDon
             value={sound ? 'on' : 'off'}
             onChange={(v) => onSoundChange(v === 'on')}
             options={[
-              { value: 'on', label: '🔊 Spoken' },
+              { value: 'on', label: 'Spoken' },
               { value: 'off', label: 'Shown on screen' },
             ]}
           />
