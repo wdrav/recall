@@ -2,6 +2,8 @@
 
 A game for training memory techniques and tracking which ones actually work for you.
 
+**Play it:** https://recall.dravenstott.com
+
 Inspired by *Unlimited Memory* by Kevin Horsley. The techniques are explained in this app's own words; read the book for the full method.
 
 ## What's in it
