@@ -41,7 +41,6 @@ export interface NBackStats {
   avgN: number
   /** Level to start at next time, after the last block's adjustment. */
   nextN: number
-  warmup: boolean
 }
 
 export interface SessionResult {
@@ -56,8 +55,6 @@ export interface SessionResult {
   notes?: string[]
   payload?: ReviewPayload
   reviews?: ReviewCheck[]
-  /** Set when a dual n-back warm-up ran right before this session. */
-  warmedUp?: boolean
   nback?: NBackStats
 }
 
@@ -68,8 +65,6 @@ export interface Palace {
 }
 
 export interface Settings {
-  /** Run 2 minutes of dual n-back before memory drills. */
-  warmup?: boolean
   /** Speak the n-back letters aloud (otherwise show them). */
   nbackSound?: boolean
 }

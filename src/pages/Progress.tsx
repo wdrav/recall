@@ -57,9 +57,6 @@ export function Progress({ data, onExport, onImport, onExit }: { data: AppData; 
         const d7 = delayed(sorted, '7 days')
         const avgSec = sorted.reduce((n, s) => n + s.durationMs / Math.max(1, s.total), 0) / sorted.length / 1000
         if (g.drill === 'nback') return <NBackCard key="nback" sessions={sorted} />
-        const avgPct = (xs: SessionResult[]) => Math.round(xs.reduce((n, s) => n + pct(s), 0) / xs.length)
-        const warm = sorted.filter((s) => s.warmedUp)
-        const cold = sorted.filter((s) => !s.warmedUp)
         return (
           <Card key={`${g.drill}:${g.technique}`}>
             <div className="row spread">
@@ -77,12 +74,6 @@ export function Progress({ data, onExport, onImport, onExit }: { data: AppData; 
               {g.drill !== 'major' && <div><span>After 1 day</span><b>{d1 !== undefined ? `${d1}%` : '—'}</b></div>}
               {g.drill !== 'major' && <div><span>After 7 days</span><b>{d7 !== undefined ? `${d7}%` : '—'}</b></div>}
             </div>
-            {warm.length > 0 && cold.length > 0 && (
-              <p className="small">
-                With warm-up: <b>{avgPct(warm)}%</b> ({warm.length}) · without: <b>{avgPct(cold)}%</b> ({cold.length})
-                {warm.length < 5 || cold.length < 5 ? <span className="muted"> · about 5 of each before this means much</span> : null}
-              </p>
-            )}
             {base !== undefined && (
               <p className="small">
                 vs. your no-technique baseline ({base}%): <b className={pct(last) >= base ? 'ok-text' : 'miss-text'}>{pct(last) - base >= 0 ? '+' : ''}{pct(last) - base} points</b> on the latest session
@@ -116,7 +107,6 @@ function NBackCard({ sessions }: { sessions: SessionResult[] }) {
   const last = stats[stats.length - 1]
   const best = Math.max(...stats.map((x) => x.maxN))
   const top = Math.max(best, 4)
-  const warmups = stats.filter((x) => x.warmup).length
   return (
     <Card>
       <div className="row spread">
@@ -124,7 +114,6 @@ function NBackCard({ sessions }: { sessions: SessionResult[] }) {
           <b>Dual n-back</b>
           <div className="muted small">
             Focus training · {stats.length} session{stats.length === 1 ? '' : 's'}
-            {warmups ? `, ${warmups} as warm-ups` : ''}
           </div>
         </div>
         <Spark values={stats.slice(-12).map((x) => (x.avgN / top) * 100)} />

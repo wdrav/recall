@@ -10,11 +10,11 @@ import { Palaces } from './pages/Palaces'
 import { Progress } from './pages/Progress'
 import { Review } from './pages/Review'
 import { Card } from './components/ui'
+import { installArrowNav } from './keyboardNav'
 
 type Screen =
   | { name: 'home' }
-  | { name: 'drill'; drill: DrillKind; warmedUp?: boolean }
-  | { name: 'warmup'; drill: DrillKind }
+  | { name: 'drill'; drill: DrillKind }
   | { name: 'palaces' }
   | { name: 'progress' }
   | { name: 'review'; sessionId: string; index: number }
@@ -28,8 +28,6 @@ const DRILLS: { drill: DrillKind; blurb: string }[] = [
   { drill: 'nback', blurb: 'Focus training: match squares and letters from n turns back.' },
 ]
 
-/** Drills the warm-up switch applies to: the ones that test remembering. */
-const WARMUP_DRILLS: DrillKind[] = ['names', 'numbers', 'words']
 
 const DAY = 24 * 3600 * 1000
 
@@ -48,10 +46,11 @@ export default function App() {
   }, [confirmLeave])
 
   useEffect(() => { save(data) }, [data])
+  useEffect(() => installArrowNav(), [])
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
 
   const home = () => setScreen({ name: 'home' })
-  const inGame = screen.name === 'drill' || screen.name === 'review' || screen.name === 'warmup'
+  const inGame = screen.name === 'drill' || screen.name === 'review'
   // Back button and Esc share this. Mid-game it takes two presses, so a stray one doesn't throw away a round.
   const goBack = () => {
     if (screen.name === 'home') return
@@ -71,9 +70,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   const addResult = (r: SessionResult) => {
-    const result = screen.name === 'drill' && screen.warmedUp ? { ...r, warmedUp: true } : r
-    setData((d) => ({ ...d, sessions: [...d.sessions, result] }))
-    setScreen({ name: 'saved', result })
+    setData((d) => ({ ...d, sessions: [...d.sessions, r] }))
+    setScreen({ name: 'saved', result: r })
   }
   const settings: Settings = data.settings ?? {}
   const setSettings = (patch: Settings) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
@@ -84,8 +82,6 @@ export default function App() {
     sound: settings.nbackSound ?? true,
     onSoundChange: (on: boolean) => setSettings({ nbackSound: on }),
   }
-  const openDrill = (drill: DrillKind) =>
-    setScreen(settings.warmup && WARMUP_DRILLS.includes(drill) ? { name: 'warmup', drill } : { name: 'drill', drill })
 
   const due = dueReviews(data)
   const next = nextReviewAt(data)
@@ -103,23 +99,6 @@ export default function App() {
         screen.drill === 'numbers' ? <NumbersDrill {...props} /> :
         screen.drill === 'nback' ? <NBackDrill {...nbackProps} {...props} /> :
         <MajorTrainer {...props} />
-      break
-    }
-    case 'warmup': {
-      const drill = screen.drill
-      body = (
-        <NBackDrill
-          key={`warmup-${drill}`}
-          warmup
-          {...nbackProps}
-          onExit={home}
-          onSkip={() => setScreen({ name: 'drill', drill })}
-          onDone={(r) => {
-            setData((d) => ({ ...d, sessions: [...d.sessions, r] }))
-            setScreen({ name: 'drill', drill, warmedUp: true })
-          }}
-        />
-      )
       break
     }
     case 'palaces':
@@ -183,7 +162,6 @@ export default function App() {
             ) : (
               <p>
                 <b>{DRILL_LABEL[r.drill]}</b>, {TECHNIQUE_LABEL[r.technique].toLowerCase()}: {r.score}/{r.total}
-                {r.warmedUp ? ' (after warm-up)' : ''}
               </p>
             )}
             {r.reviews && <p className="muted">I'll ask you about this again in 1 day and in 7 days, without showing it first. That's the real test.</p>}
@@ -218,7 +196,7 @@ export default function App() {
             {DRILLS.map((d) => {
               const last = lastFor(d.drill)
               return (
-                <button key={d.drill} className={`tile${d.drill === 'nback' ? ' wide' : ''}`} onClick={() => (d.drill === 'nback' ? setScreen({ name: 'drill', drill: 'nback' }) : openDrill(d.drill))}>
+                <button key={d.drill} className={`tile${d.drill === 'nback' ? ' wide' : ''}`} onClick={() => setScreen({ name: 'drill', drill: d.drill })}>
                   <b>{DRILL_LABEL[d.drill]}</b>
                   <span className="small muted">{d.blurb}</span>
                   {last && <span className="small last">Last: {last.nback ? `${last.nback.maxN}-back` : `${last.score}/${last.total}`}</span>}
@@ -226,13 +204,6 @@ export default function App() {
               )
             })}
           </div>
-          <label className="switch card">
-            <input type="checkbox" id="warmup" checked={!!settings.warmup} onChange={(e) => setSettings({ warmup: e.target.checked })} />
-            <span>
-              <b>Warm up first</b>
-              <span className="small muted">2 minutes of dual n-back before Names, Numbers and Word lists. Progress compares your scores with and without it.</span>
-            </span>
-          </label>
           <div className="row">
             <button className="ghost" onClick={() => setScreen({ name: 'palaces' })}>Palaces</button>
             <button className="ghost" onClick={() => setScreen({ name: 'progress' })}>Progress</button>

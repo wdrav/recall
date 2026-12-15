@@ -9,7 +9,6 @@ const TRIAL_MS = 3000
 const FLASH_MS = 600
 const BASE_TRIALS = 20
 
-export const WARMUP_BLOCKS = 2
 const SESSION_BLOCKS = 5
 
 interface Block {
@@ -92,19 +91,17 @@ function speak(letter: string) {
 }
 
 interface Props {
-  warmup?: boolean
   startN: number
   sound: boolean
   onSoundChange: (on: boolean) => void
   onDone: (r: SessionResult) => void
-  onSkip?: () => void
   onExit: () => void
 }
 
 type Phase = 'intro' | 'countdown' | 'running' | 'between' | 'done'
 
-export function NBackDrill({ warmup = false, startN, sound, onSoundChange, onDone, onSkip, onExit }: Props) {
-  const totalBlocks = warmup ? WARMUP_BLOCKS : SESSION_BLOCKS
+export function NBackDrill({ startN, sound, onSoundChange, onDone, onExit }: Props) {
+  const totalBlocks = SESSION_BLOCKS
   const [n, setN] = useState(startN)
   const [phase, setPhase] = useState<Phase>('intro')
   const [count, setCount] = useState(3)
@@ -202,13 +199,11 @@ export function NBackDrill({ warmup = false, startN, sound, onSoundChange, onDon
       score: hits,
       total: targets + fa,
       durationMs: results.reduce((s, b) => s + (BASE_TRIALS + b.n) * TRIAL_MS, 0),
-      notes: warmup ? ['warm-up'] : undefined,
       nback: {
         blocks: results,
         maxN: Math.max(...results.map((b) => b.n)),
         avgN: Math.round((results.reduce((s, b) => s + b.n, 0) / results.length) * 10) / 10,
         nextN: n,
-        warmup,
       },
     })
   }
@@ -216,15 +211,12 @@ export function NBackDrill({ warmup = false, startN, sound, onSoundChange, onDon
   if (phase === 'intro') {
     return (
       <div className="stack">
-        <h2>{warmup ? 'Warm-up: dual n-back' : 'Dual n-back'}</h2>
-        {warmup && <p className="muted">About 2 minutes of focus training before your drill.</p>}
-        {!warmup && (
+        <h2>Dual n-back</h2>
           <Technique title="Dual n-back">
             <p>Every 3 seconds a square lights up and a letter is spoken. Tap <b>Position</b> when the square is where it was <b>{n} turns ago</b>, and <b>Sound</b> when the letter is the one from {n} turns ago. Sometimes both match.</p>
             <p>The level adjusts after each block: few mistakes moves you up, many move you down. On a keyboard, use <b>A</b> for position and <b>L</b> for sound.</p>
-            <p className="small muted">This trains holding things in mind for a few seconds (working memory and focus). Research finds the gains mostly stay in n-back itself rather than improving memory in general, so treat it as a concentration workout. The warm-up switch on Home lets you test whether it helps your other drills.</p>
+            <p className="small muted">This trains holding things in mind for a few seconds (working memory and focus). Research finds the gains mostly stay in n-back itself rather than improving memory in general, so treat it as a concentration workout.</p>
           </Technique>
-        )}
         <Card>
           <label>Letters</label>
           <Choice
@@ -239,11 +231,7 @@ export function NBackDrill({ warmup = false, startN, sound, onSoundChange, onDon
             Starting at <b>{n}-back</b>, {totalBlocks} blocks of about {Math.round(((BASE_TRIALS + n) * TRIAL_MS) / 1000)} seconds.
           </p>
           <div className="row">
-            {warmup && onSkip ? (
-              <button className="ghost" onClick={onSkip}>Skip warm-up</button>
-            ) : (
-              <button className="ghost" onClick={onExit}>Back</button>
-            )}
+            <button className="ghost" onClick={onExit}>Back</button>
             <button className="primary" onClick={begin}>Start</button>
           </div>
         </Card>
@@ -277,9 +265,8 @@ export function NBackDrill({ warmup = false, startN, sound, onSoundChange, onDon
                 Highest level: <b>{Math.max(...results.map((b) => b.n))}-back</b>
                 {results.length > 1 && <> · average {(results.reduce((s, b) => s + b.n, 0) / results.length).toFixed(1)}</>}
               </p>
-              {warmup && <p className="small muted">Warmed up. Your drill starts next.</p>}
             </Card>
-            <button className="primary" onClick={finish}>{warmup ? 'Go to my drill' : 'Save result'}</button>
+            <button className="primary" onClick={finish}>Save result</button>
           </>
         )}
       </div>
