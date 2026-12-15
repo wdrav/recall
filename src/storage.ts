@@ -11,6 +11,8 @@ export type ReviewPayload =
 
 export interface Person {
   seed: number
+  /** Index into the realistic face atlas. Absent on older sessions, which used drawn faces. */
+  photo?: number
   first: string
   last?: string
   job?: string

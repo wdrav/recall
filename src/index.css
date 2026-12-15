@@ -175,3 +175,7 @@ button:focus-visible, summary:focus-visible, .button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Realistic face photos */
+.photo { border-radius: 14px; background-color: var(--face-bg); background-repeat: no-repeat; flex: none; max-width: 100%; }
+.faces-grid .photo { width: 100% !important; height: auto !important; aspect-ratio: 1; }

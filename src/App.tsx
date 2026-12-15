@@ -238,7 +238,7 @@ export default function App() {
         {screen.name === 'home' && <span className="muted small">memory technique trainer</span>}
       </header>
       <main>{body}</main>
-      <footer className="muted small">Techniques inspired by <i>Unlimited Memory</i> by Kevin Horsley, explained in our own words.</footer>
+      <footer className="muted small">Techniques inspired by <i>Unlimited Memory</i> by Kevin Horsley, explained in our own words. Faces are AI-generated people who don't exist, from the <a href="https://github.com/SelfishGene/SFHQ-dataset">SFHQ dataset</a> (MIT licence).</footer>
     </div>
   )
 }

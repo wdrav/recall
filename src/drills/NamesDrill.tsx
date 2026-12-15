@@ -1,12 +1,34 @@
 import { useMemo, useState } from 'react'
-import { Face, randomSeed } from '../components/Face'
+import { randomSeed } from '../components/Face'
+import { PersonFace } from '../components/Photo'
+import { FACE_COUNT, FACE_TAGS } from '../data/faces'
 import { looseMatch, sample, shuffle } from '../data/words'
-import { FIRST_NAMES as F, LAST_NAMES as L, JOBS as J } from '../data/names'
+import { FEMALE_NAMES, MALE_NAMES, UNISEX_NAMES, LAST_NAMES as L, JOBS as J } from '../data/names'
 import type { Person, SessionResult } from '../storage'
 import { newId, withReviews } from '../storage'
 import { Card, Choice, ScoreBanner, Technique, fmtTime, useElapsed } from '../components/ui'
 
 type Level = 'first' | 'full' | 'job'
+
+/** Pick distinct faces, roughly half women and half men, each with an unused name that fits. */
+function pickFaces(count: number): { photo: number; first: string }[] {
+  const byTag = (t: string) => shuffle(Array.from({ length: FACE_COUNT }, (_, i) => i).filter((i) => FACE_TAGS[i] === t))
+  const women = byTag('f')
+  const men = byTag('m')
+  const either = byTag('x')
+  const photos: number[] = []
+  for (let k = 0; photos.length < count; k++) {
+    const pool = either.length && Math.random() < 0.1 ? either : k % 2 ? women : men
+    const next = pool.pop() ?? women.pop() ?? men.pop() ?? either.pop()
+    if (next === undefined) break
+    photos.push(next)
+  }
+  const names = { f: shuffle(FEMALE_NAMES), m: shuffle(MALE_NAMES), x: shuffle(UNISEX_NAMES) }
+  return shuffle(photos).map((photo) => {
+    const tag = FACE_TAGS[photo] as 'f' | 'm' | 'x'
+    return { photo, first: names[tag].pop() ?? names.x.pop() ?? 'Sam' }
+  })
+}
 
 export function NamesDrill({ onDone, onExit }: { onDone: (r: SessionResult) => void; onExit: () => void }) {
   const [count, setCount] = useState(6)
@@ -41,12 +63,12 @@ export function NamesDrill({ onDone, onExit }: { onDone: (r: SessionResult) => v
             <button
               className="primary"
               onClick={() => {
-                const firsts = sample(F, count)
                 const lasts = sample(L, count)
                 const jobs = sample(J, count)
                 setPeople(
-                  firsts.map((first, k) => ({
+                  pickFaces(count).map(({ photo, first }, k) => ({
                     seed: randomSeed(),
+                    photo,
                     first,
                     last: level === 'full' ? lasts[k] : undefined,
                     job: level === 'job' ? jobs[k] : undefined,
@@ -103,7 +125,7 @@ function NamesSession({ people, onFinish, onExit }: { people: Person[]; onFinish
         <span>{fmtTime(elapsed)}</span>
       </div>
       <Card className="study center">
-        <Face seed={p.seed} size={180} />
+        <PersonFace person={p} size={200} />
         <div className="big-word">
           {p.first} {p.last}
         </div>
@@ -163,7 +185,7 @@ export function NamesRecall({
           const cls = (ok: boolean | undefined) => (checked ? (ok ? 'ok' : 'miss') : '')
           return (
             <Card key={k} className="center">
-              <Face seed={p.seed} size={130} />
+              <PersonFace person={p} size={130} />
               <input className={cls(m.first)} placeholder="First name" disabled={checked} value={answers[k].first} onChange={(e) => set(k, 'first', e.target.value)} autoCapitalize="words" autoCorrect="off" />
               {p.last && <input className={cls(m.last)} placeholder="Last name" disabled={checked} value={answers[k].last} onChange={(e) => set(k, 'last', e.target.value)} autoCapitalize="words" autoCorrect="off" />}
               {p.job && <input className={cls(m.job)} placeholder="Job" disabled={checked} value={answers[k].job} onChange={(e) => set(k, 'job', e.target.value)} autoCorrect="off" />}

@@ -8,7 +8,7 @@ Inspired by *Unlimited Memory* by Kevin Horsley. The techniques are explained in
 
 | Drill | Technique | What it trains |
 |---|---|---|
-| **Names & faces** | Turn the name into a picture and attach it to a standout feature of the face | Remembering people. Faces are generated, so there is endless new material |
+| **Names & faces** | Turn the name into a picture and attach it to a standout feature of the face | Remembering people, using 194 realistic faces |
 | **Major system code** | Digits ↔ consonant sounds (0 = s/z, 1 = t/d, 2 = n …) in 3 levels | Making the number code automatic |
 | **Numbers** | Major system pairs → pictures → story or palace | Phone numbers, PINs, dates |
 | **Word lists** | Story link or memory palace, with a no-technique baseline | Lists, to-dos, speeches |
@@ -21,6 +21,10 @@ Inspired by *Unlimited Memory* by Kevin Horsley. The techniques are explained in
 - **1-day and 7-day memory checks.** Every session comes back later *without* a study phase. The 7-day number is the honest measure of what you remember.
 - **Speed.** Study time per item, because techniques should get faster as they become automatic.
 - Data stays in your browser (localStorage). Use **Progress → Export backup** to save or move it.
+
+## Credits
+
+Faces in the Names & faces drill are AI-generated people who don't exist, cut from the sample images of the [Synthetic Faces High Quality (SFHQ) dataset](https://github.com/SelfishGene/SFHQ-dataset) by David Beniaguev, MIT licence. They are packed into `public/faces.jpg`.
 
 ## Run it
 
