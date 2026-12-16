@@ -24,3 +24,6 @@ create policy "insert own data" on public.user_data
 drop policy if exists "update own data" on public.user_data;
 create policy "update own data" on public.user_data
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Newer Supabase projects don't grant table access automatically. Signed-in users only.
+grant select, insert, update, delete on public.user_data to authenticated;
