@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppData } from '../storage'
 import { Card } from '../components/ui'
-import { cleanUsername, cloudEnabled, signIn, signOut, signUp, type Account } from '../cloud'
+import { cleanUsername, cloudEnabled, signIn, signUp, type Account } from '../cloud'
 
 const DAY = 24 * 3600 * 1000
 const WEEKS = 53
@@ -146,11 +146,12 @@ function AccountForm({ onSignedIn }: { onSignedIn: (a: Account) => void }) {
   )
 }
 
-export function Profile({ data, account, syncState, onSignedIn }: {
+export function Profile({ data, account, syncState, onSignedIn, onSignOut }: {
   data: AppData
   account: Account | null
   syncState: string
   onSignedIn: (a: Account) => void
+  onSignOut: () => void
 }) {
   const counts = activityByDay(data)
   const { current, longest } = streaks(counts)
@@ -179,7 +180,7 @@ export function Profile({ data, account, syncState, onSignedIn }: {
         ) : account ? (
           <div className="account-row">
             <span className="small">Signed in as <b>{account.username}</b> <span className="muted">· {syncState}</span></span>
-            <button className="ghost" onClick={() => signOut()}>Sign out</button>
+            <button className="ghost" onClick={onSignOut}>Sign out</button>
           </div>
         ) : (
           <>

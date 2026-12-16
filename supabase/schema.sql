@@ -27,3 +27,16 @@ create policy "update own data" on public.user_data
 
 -- Newer Supabase projects don't grant table access automatically. Signed-in users only.
 grant select, insert, update, delete on public.user_data to authenticated;
+
+-- The username column always comes from the login address, so nobody can claim
+-- another person's username (which would block that person's saves).
+create or replace function public.user_data_set_username()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  new.username := split_part((select email from auth.users where id = new.user_id), '@', 1);
+  return new;
+end $$;
+
+drop trigger if exists user_data_username on public.user_data;
+create trigger user_data_username before insert or update on public.user_data
+  for each row execute function public.user_data_set_username();

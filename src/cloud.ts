@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL, USERNAME_EMAIL_DOMAIN } from './config'
 import type { AppData } from './storage'
+import { mergeData, sameData } from './storage'
 
 export const cloudEnabled = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
 
@@ -29,7 +30,8 @@ const emailFor = (username: string) => `${username}@${USERNAME_EMAIL_DOMAIN}`
 
 function toAccount(user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null | undefined): Account | null {
   if (!user) return null
-  const username = (user.user_metadata?.username as string | undefined) ?? user.email?.split('@')[0] ?? ''
+  // The login address is the real identity; profile metadata can be edited by the user, so it comes second.
+  const username = user.email?.split('@')[0] || (user.user_metadata?.username as string | undefined) || ''
   return { id: user.id, username }
 }
 
@@ -82,16 +84,41 @@ export function watchAccount(cb: (a: Account | null) => void): () => void {
   }
 }
 
-export async function loadCloud(account: Account): Promise<AppData | null> {
-  const { data, error } = await (await sb()).from('user_data').select('data').eq('user_id', account.id).maybeSingle()
-  if (error) throw new Error(friendly(error.message))
-  const d = data?.data as AppData | undefined
-  return d && Array.isArray(d.sessions) ? d : null
-}
+/**
+ * Brings this browser's copy and the account's copy together and returns the result.
+ * Reads the saved copy, merges, then writes only if no other device saved in between;
+ * if one did, it starts over with that newer copy. So two devices can't erase each other's work.
+ */
+export async function syncCloud(account: Account, local: AppData, opts: { firstLink?: boolean } = {}): Promise<AppData> {
+  const c = await sb()
+  for (let attempt = 0; attempt < 12; attempt++) {
+    // After a clash, wait a short random time so devices don't keep colliding.
+    if (attempt) await new Promise((r) => setTimeout(r, Math.random() * 150 * Math.min(attempt, 5)))
+    const { data: row, error } = await c.from('user_data').select('data, updated_at').eq('user_id', account.id).maybeSingle()
+    if (error) throw new Error(friendly(error.message))
+    const saved = row?.data as AppData | undefined
+    const usable = saved && Array.isArray(saved.sessions)
+    const merged = usable ? mergeData(local, saved, opts) : local
+    const payload: AppData = { ...merged }
+    delete payload.owner // which browser owns a copy is local-only
+    if (usable && sameData(payload, saved)) return merged // nothing new to save
 
-export async function saveCloud(account: Account, data: AppData): Promise<void> {
-  const { error } = await (await sb())
-    .from('user_data')
-    .upsert({ user_id: account.id, username: account.username, data, updated_at: new Date().toISOString() })
-  if (error) throw new Error(friendly(error.message))
+    const updated_at = new Date().toISOString()
+    if (!row) {
+      const { error: e } = await c.from('user_data').insert({ user_id: account.id, username: account.username, data: payload, updated_at })
+      if (!e) return merged
+      if (e.code === '23505' && /user_data_pkey/.test(e.message)) continue // another device created it first
+      throw new Error(friendly(e.message))
+    }
+    const { data: done, error: e } = await c
+      .from('user_data')
+      .update({ username: account.username, data: payload, updated_at })
+      .eq('user_id', account.id)
+      .eq('updated_at', row.updated_at)
+      .select('user_id')
+    if (e) throw new Error(friendly(e.message))
+    if (done?.length) return merged
+    // Another device saved in between: go round again with its copy.
+  }
+  throw new Error('Another device keeps saving at the same time. Try again in a moment.')
 }

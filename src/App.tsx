@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppData, DrillKind, SessionResult, Settings } from './storage'
-import { DRILL_LABEL, TECHNIQUE_LABEL, dueReviews, load, mergeData, nextReviewAt, save } from './storage'
+import { DRILL_LABEL, TECHNIQUE_LABEL, dueReviews, empty, load, mergeData, nextReviewAt, sameData, save } from './storage'
 import { WordsDrill } from './drills/WordsDrill'
 import { NamesDrill } from './drills/NamesDrill'
 import { NumbersDrill } from './drills/NumbersDrill'
@@ -10,7 +10,7 @@ import { Palaces } from './pages/Palaces'
 import { Progress } from './pages/Progress'
 import { Review } from './pages/Review'
 import { Profile } from './pages/Profile'
-import { loadCloud, saveCloud, watchAccount, type Account } from './cloud'
+import { signOut, syncCloud, watchAccount, type Account } from './cloud'
 import { Card } from './components/ui'
 import { installArrowNav } from './keyboardNav'
 
@@ -24,10 +24,10 @@ type Screen =
   | { name: 'saved'; result: SessionResult }
 
 const DRILLS: { drill: DrillKind; blurb: string }[] = [
+  { drill: 'words', blurb: 'Lists with the story link or your memory palace.' },
   { drill: 'names', blurb: 'Meet people, then they come back in a different order.' },
   { drill: 'major', blurb: 'Learn the digit-to-sound code until it is automatic.' },
   { drill: 'numbers', blurb: 'Memorize long numbers by turning them into pictures.' },
-  { drill: 'words', blurb: 'Lists with the story link or your memory palace.' },
   { drill: 'nback', blurb: 'Focus training: match squares and letters from n turns back.' },
 ]
 
@@ -50,35 +50,102 @@ export default function App() {
 
   useEffect(() => { save(data) }, [data])
 
-  // Account sync: on sign-in, merge this browser's data with the account's, then keep the account up to date.
+  // Account sync. On sign-in this browser's data is merged with the account's; after that every
+  // change, and every return to the tab, merges again so several devices stay in step.
   const [account, setAccount] = useState<Account | null>(null)
   const [syncState, setSyncState] = useState('')
+  const accountRef = useRef(account)
+  accountRef.current = account
+  const dataRef = useRef(data)
+  dataRef.current = data
   const syncedFor = useRef<string | null>(null)
+  const inFlight = useRef<Promise<boolean> | null>(null)
+  const again = useRef(false)
   useEffect(() => watchAccount((a) => setAccount((prev) => (prev?.id === a?.id ? prev : a))), [])
+
+  /** One sync at a time; a request during a sync runs once more right after it. */
+  const syncNow = useCallback((a: Account): Promise<boolean> => {
+    if (inFlight.current) {
+      again.current = true
+      return inFlight.current
+    }
+    const run = async () => {
+      let ok = false
+      do {
+        again.current = false
+        const sent = dataRef.current
+        try {
+          setSyncState('syncing…')
+          const merged = await syncCloud(a, sent, { firstLink: sent.owner !== a.id })
+          if (accountRef.current?.id !== a.id) return false // signed out meanwhile
+          const owned = { ...merged, owner: a.id }
+          setData((cur) => {
+            // Keep anything done in this tab while the sync was running.
+            const next = cur === sent ? owned : { ...mergeData(cur, owned), owner: a.id }
+            return sameData(next, cur) ? cur : next
+          })
+          setSyncState('synced')
+          ok = true
+        } catch (e) {
+          setSyncState(`not synced: ${(e as Error).message}`)
+          ok = false
+        }
+      } while (again.current && ok)
+      return ok
+    }
+    inFlight.current = run().finally(() => { inFlight.current = null })
+    return inFlight.current
+  }, [])
+
   useEffect(() => {
     syncedFor.current = null
     if (!account) return
-    let cancelled = false
-    setSyncState('syncing…')
-    loadCloud(account)
-      .then((cloud) => {
-        if (cancelled) return
-        setData((d) => (cloud ? mergeData(d, cloud) : d))
-        syncedFor.current = account.id
-        setSyncState('synced')
-      })
-      .catch((e: Error) => !cancelled && setSyncState(`not synced: ${e.message}`))
-    return () => { cancelled = true }
-  }, [account])
+    // Data left in this browser by a different account must not be copied into this one.
+    if (dataRef.current.owner && dataRef.current.owner !== account.id) {
+      const fresh = empty()
+      dataRef.current = fresh
+      setData(fresh)
+    }
+    syncNow(account).then((ok) => {
+      if (ok && accountRef.current?.id === account.id) syncedFor.current = account.id
+    })
+  }, [account, syncNow])
+
+  // Save shortly after each change.
   useEffect(() => {
     if (!account || syncedFor.current !== account.id) return
-    const t = setTimeout(() => {
-      saveCloud(account, data)
-        .then(() => setSyncState('synced'))
-        .catch((e: Error) => setSyncState(`not synced: ${e.message}`))
-    }, 1200)
+    const t = setTimeout(() => void syncNow(account), 1200)
     return () => clearTimeout(t)
-  }, [data, account, syncState])
+  }, [data, account, syncNow])
+
+  // Pick up other devices' work when coming back to the tab or online, and retry failed saves.
+  useEffect(() => {
+    if (!account) return
+    const wake = () => {
+      if (document.visibilityState === 'visible') void syncNow(account)
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    const t = setInterval(wake, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+      clearInterval(t)
+    }
+  }, [account, syncNow])
+
+  const handleSignOut = async () => {
+    const a = accountRef.current
+    if (a && !(await syncNow(a)) && !confirm("Your latest progress hasn't reached your account yet. Sign out anyway? It will be lost on this device.")) return
+    syncedFor.current = null
+    await signOut()
+    setAccount(null)
+    // The account keeps its data; this browser starts clean for whoever uses it next.
+    const fresh = empty()
+    dataRef.current = fresh
+    setData(fresh)
+    setSyncState('')
+  }
   useEffect(() => installArrowNav(), [])
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
 
@@ -107,7 +174,7 @@ export default function App() {
     setScreen({ name: 'saved', result: r })
   }
   const settings: Settings = data.settings ?? {}
-  const setSettings = (patch: Settings) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
+  const setSettings = (patch: Settings) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch }, settingsAt: Date.now() }))
   const lastNBack = [...data.sessions].reverse().find((s) => s.nback)
   const nbackStart = lastNBack?.nback?.nextN ?? 2
   const nbackProps = {
@@ -135,7 +202,7 @@ export default function App() {
       break
     }
     case 'palaces':
-      body = <Palaces palaces={data.palaces} onChange={(palaces) => setData({ ...data, palaces })} onExit={home} />
+      body = <Palaces palaces={data.palaces} onChange={(palaces) => setData((d) => ({ ...d, palaces, palacesAt: Date.now() }))} onExit={home} />
       break
     case 'progress':
       body = (
@@ -153,7 +220,19 @@ export default function App() {
             try {
               const parsed = JSON.parse(await file.text()) as AppData
               if (!Array.isArray(parsed.sessions)) throw new Error('bad file')
-              if (confirm(`Replace your current data with this backup (${parsed.sessions.length} sessions)?`)) setData(parsed)
+              if (confirm(`Replace your current data with this backup (${parsed.sessions.length} sessions)?`)) {
+                const now = Date.now()
+                setData((d) => ({
+                  version: 1,
+                  sessions: parsed.sessions,
+                  palaces: parsed.palaces?.length ? parsed.palaces : empty().palaces,
+                  settings: parsed.settings,
+                  owner: d.owner,
+                  palacesAt: now,
+                  settingsAt: now,
+                  resetAt: now,
+                }))
+              }
             } catch {
               alert("That file doesn't look like a Recall backup.")
             }
@@ -162,7 +241,7 @@ export default function App() {
       )
       break
     case 'profile':
-      body = <Profile data={data} account={account} syncState={syncState} onSignedIn={setAccount} />
+      body = <Profile data={data} account={account} syncState={syncState} onSignedIn={setAccount} onSignOut={handleSignOut} />
       break
     case 'review': {
       const session = data.sessions.find((s) => s.id === screen.sessionId)
