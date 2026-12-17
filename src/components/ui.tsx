@@ -5,7 +5,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 }
 
 export function Technique({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   return (
     <details className="technique" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>How the technique works: {title}</summary>

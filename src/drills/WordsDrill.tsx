@@ -1,24 +1,30 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ABSTRACT_WORDS, CONCRETE_WORDS, looseMatch, sample } from '../data/words'
 import type { Palace, SessionResult, Technique } from '../storage'
 import { newId, withReviews } from '../storage'
 import { Card, Choice, ScoreBanner, Technique as TechniqueBox, fmtTime, useElapsed } from '../components/ui'
+import { useReportPlaying } from '../playing'
 
 type WordTech = Extract<Technique, 'none' | 'link' | 'palace'>
 
 interface Props {
   palaces: Palace[]
   onDone: (r: SessionResult) => void
+  onSave?: (r: SessionResult) => void
   onExit: () => void
+  onPlayingChange?: (active: boolean) => void
 }
 
-export function WordsDrill({ palaces, onDone, onExit }: Props) {
+export function WordsDrill({ palaces, onDone, onSave, onExit, onPlayingChange }: Props) {
   const [tech, setTech] = useState<WordTech>('link')
   const [count, setCount] = useState(10)
   const [abstract, setAbstract] = useState(false)
   const [palaceId, setPalaceId] = useState(palaces[0]?.id)
   const [words, setWords] = useState<string[] | null>(null)
   const palace = palaces.find((p) => p.id === palaceId) ?? palaces[0]
+  const [finished, setFinished] = useState(false)
+  const round = useRef<{ id: string; at: number } | null>(null)
+  useReportPlaying(words !== null && !finished, onPlayingChange)
   const maxCount = tech === 'palace' ? Math.min(20, palace?.loci.length ?? 10) : 20
 
   if (!words) {
@@ -89,26 +95,32 @@ export function WordsDrill({ palaces, onDone, onExit }: Props) {
     )
   }
 
+  // The same id every time, so saving on Check and again on Done counts as one game.
+  const build = (score: number, durationMs: number, notes: string[]): SessionResult => {
+    round.current ??= { id: newId(), at: Date.now() }
+    return withReviews({
+      id: round.current.id,
+      drill: 'words',
+      technique: tech,
+      at: round.current.at,
+      score,
+      total: words.length,
+      durationMs,
+      notes,
+      payload: { kind: 'words', words, technique: tech, palaceId: tech === 'palace' ? palace.id : undefined },
+    })
+  }
+
   return (
     <WordsSession
       words={words}
       technique={tech}
       loci={tech === 'palace' ? palace.loci : undefined}
-      onFinish={(score, durationMs, notes) =>
-        onDone(
-          withReviews({
-            id: newId(),
-            drill: 'words',
-            technique: tech,
-            at: Date.now(),
-            score,
-            total: words.length,
-            durationMs,
-            notes,
-            payload: { kind: 'words', words, technique: tech, palaceId: tech === 'palace' ? palace.id : undefined },
-          }),
-        )
-      }
+      onCheck={(score, durationMs, notes) => {
+        setFinished(true)
+        onSave?.(build(score, durationMs, notes))
+      }}
+      onFinish={(score, durationMs, notes) => onDone(build(score, durationMs, notes))}
       onExit={onExit}
     />
   )
@@ -119,12 +131,14 @@ function WordsSession({
   technique,
   loci,
   onFinish,
+  onCheck,
   onExit,
 }: {
   words: string[]
   technique: WordTech
   loci?: string[]
   onFinish: (score: number, ms: number, notes: string[]) => void
+  onCheck: (score: number, ms: number, notes: string[]) => void
   onExit: () => void
 }) {
   const [i, setI] = useState(0)
@@ -140,6 +154,7 @@ function WordsSession({
         loci={loci}
         ordered={technique !== 'none'}
         onSubmit={(score) => onFinish(score, studyMs, notes)}
+        onCheck={(score) => onCheck(score, studyMs, notes)}
         onExit={onExit}
         notes={notes}
       />
@@ -197,6 +212,7 @@ export function WordsRecall({
   ordered,
   notes,
   onSubmit,
+  onCheck,
   onExit,
   title = 'Recall',
 }: {
@@ -205,6 +221,8 @@ export function WordsRecall({
   ordered: boolean
   notes?: string[]
   onSubmit: (score: number) => void
+  /** Called as soon as the answers are checked, so the result is kept even if you leave. */
+  onCheck?: (score: number) => void
   onExit: () => void
   title?: string
 }) {
@@ -268,10 +286,10 @@ export function WordsRecall({
         {!checked ? (
           <>
             <button className="ghost" onClick={onExit}>Quit</button>
-            <button className="primary" onClick={() => setChecked(true)}>Check answers</button>
+            <button className="primary" onClick={() => { setChecked(true); onCheck?.(score) }}>Check answers</button>
           </>
         ) : (
-          <button className="primary" onClick={() => onSubmit(score)}>Save result</button>
+          <button className="primary" onClick={() => onSubmit(score)}>Done</button>
         )}
       </div>
     </div>

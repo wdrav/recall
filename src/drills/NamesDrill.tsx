@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { randomSeed } from '../components/Face'
 import { PersonFace } from '../components/Photo'
 import { FACE_COUNT, FACE_TAGS } from '../data/faces'
@@ -7,6 +7,7 @@ import { FEMALE_NAMES, MALE_NAMES, UNISEX_NAMES, LAST_NAMES as L, JOBS as J } fr
 import type { Person, SessionResult } from '../storage'
 import { newId, withReviews } from '../storage'
 import { Card, Choice, ScoreBanner, Technique, fmtTime, useElapsed } from '../components/ui'
+import { useReportPlaying } from '../playing'
 
 type Level = 'first' | 'full' | 'job'
 
@@ -30,10 +31,13 @@ function pickFaces(count: number): { photo: number; first: string }[] {
   })
 }
 
-export function NamesDrill({ onDone, onExit }: { onDone: (r: SessionResult) => void; onExit: () => void }) {
+export function NamesDrill({ onDone, onSave, onExit, onPlayingChange }: { onDone: (r: SessionResult) => void; onSave?: (r: SessionResult) => void; onExit: () => void; onPlayingChange?: (active: boolean) => void }) {
   const [count, setCount] = useState(6)
   const [level, setLevel] = useState<Level>('first')
   const [people, setPeople] = useState<Person[] | null>(null)
+  const [finished, setFinished] = useState(false)
+  const round = useRef<{ id: string; at: number } | null>(null)
+  useReportPlaying(people !== null && !finished, onPlayingChange)
 
   if (!people) {
     return (
@@ -84,30 +88,36 @@ export function NamesDrill({ onDone, onExit }: { onDone: (r: SessionResult) => v
     )
   }
 
+  // The same id every time, so saving on Check and again on Done counts as one game.
+  const build = (score: number, total: number, ms: number, notes: string[]): SessionResult => {
+    round.current ??= { id: newId(), at: Date.now() }
+    return withReviews({
+      id: round.current.id,
+      drill: 'names',
+      technique: 'face-image',
+      at: round.current.at,
+      score,
+      total,
+      durationMs: ms,
+      notes,
+      payload: { kind: 'names', people },
+    })
+  }
+
   return (
     <NamesSession
       people={people}
-      onFinish={(score, total, ms, notes) =>
-        onDone(
-          withReviews({
-            id: newId(),
-            drill: 'names',
-            technique: 'face-image',
-            at: Date.now(),
-            score,
-            total,
-            durationMs: ms,
-            notes,
-            payload: { kind: 'names', people },
-          }),
-        )
-      }
+      onCheck={(score, total, ms, notes) => {
+        setFinished(true)
+        onSave?.(build(score, total, ms, notes))
+      }}
+      onFinish={(score, total, ms, notes) => onDone(build(score, total, ms, notes))}
       onExit={onExit}
     />
   )
 }
 
-function NamesSession({ people, onFinish, onExit }: { people: Person[]; onFinish: (score: number, total: number, ms: number, notes: string[]) => void; onExit: () => void }) {
+function NamesSession({ people, onFinish, onCheck, onExit }: { people: Person[]; onFinish: (score: number, total: number, ms: number, notes: string[]) => void; onCheck: (score: number, total: number, ms: number, notes: string[]) => void; onExit: () => void }) {
   const [i, setI] = useState(0)
   const [notes, setNotes] = useState(() => people.map(() => ''))
   const [phase, setPhase] = useState<'study' | 'recall'>('study')
@@ -115,7 +125,7 @@ function NamesSession({ people, onFinish, onExit }: { people: Person[]; onFinish
   const [studyMs, setStudyMs] = useState(0)
 
   if (phase === 'recall')
-    return <NamesRecall people={people} notes={notes} onSubmit={(s, t) => onFinish(s, t, studyMs, notes)} onExit={onExit} />
+    return <NamesRecall people={people} notes={notes} onSubmit={(s, t) => onFinish(s, t, studyMs, notes)} onCheck={(s, t) => onCheck(s, t, studyMs, notes)} onExit={onExit} />
 
   const p = people[i]
   return (
@@ -152,12 +162,15 @@ export function NamesRecall({
   people,
   notes,
   onSubmit,
+  onCheck,
   onExit,
   title = 'Who is this?',
 }: {
   people: Person[]
   notes?: string[]
   onSubmit: (score: number, total: number) => void
+  /** Called as soon as the answers are checked, so the result is kept even if you leave. */
+  onCheck?: (score: number, total: number) => void
   onExit: () => void
   title?: string
 }) {
@@ -203,10 +216,10 @@ export function NamesRecall({
         {!checked ? (
           <>
             <button className="ghost" onClick={onExit}>Quit</button>
-            <button className="primary" onClick={() => setChecked(true)}>Check answers</button>
+            <button className="primary" onClick={() => { setChecked(true); onCheck?.(score, total) }}>Check answers</button>
           </>
         ) : (
-          <button className="primary" onClick={() => onSubmit(score, total)}>Save result</button>
+          <button className="primary" onClick={() => onSubmit(score, total)}>Done</button>
         )}
       </div>
     </div>

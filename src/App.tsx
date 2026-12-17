@@ -51,9 +51,12 @@ export default function App() {
   const [data, setData] = useState<AppData>(load)
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [reviewChecked, setReviewChecked] = useState(false)
 
   useEffect(() => {
     setConfirmLeave(false)
+    setReviewChecked(false)
   }, [screen])
   useEffect(() => {
     if (!confirmLeave) return
@@ -163,7 +166,8 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
 
   const home = () => setScreen({ name: 'home' })
-  const inGame = screen.name === 'drill' || screen.name === 'review'
+  // Only ask before leaving while a round is under way (or a memory check, which is always a test).
+  const inGame = (screen.name === 'review' && !reviewChecked) || (screen.name === 'drill' && playing)
   // Back button and Esc share this. Mid-game it takes two presses, so a stray one doesn't throw away a round.
   const goBack = () => {
     if (screen.name === 'home') return
@@ -182,10 +186,24 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+  // A game is saved as soon as its score shows, then again (same id) when you press Done.
+  const saveResult = (r: SessionResult) =>
+    setData((d) => ({
+      ...d,
+      sessions: d.sessions.some((s) => s.id === r.id) ? d.sessions.map((s) => (s.id === r.id ? r : s)) : [...d.sessions, r],
+    }))
   const addResult = (r: SessionResult) => {
-    setData((d) => ({ ...d, sessions: [...d.sessions, r] }))
+    saveResult(r)
     setScreen({ name: 'saved', result: r })
   }
+  // A memory check counts as soon as it's checked, so leaving afterwards loses nothing.
+  const recordReview = (sessionId: string, index: number, score: number) =>
+    setData((d) => ({
+      ...d,
+      sessions: d.sessions.map((s) =>
+        s.id !== sessionId ? s : { ...s, reviews: s.reviews?.map((r, k) => (k === index ? { ...r, doneAt: r.doneAt ?? Date.now(), score } : r)) },
+      ),
+    }))
   const settings: Settings = data.settings ?? {}
   const setSettings = (patch: Settings) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch }, settingsAt: Date.now() }))
   const lastNBack = [...data.sessions].reverse().find((s) => s.nback)
@@ -205,7 +223,7 @@ export default function App() {
   let body: React.ReactNode
   switch (screen.name) {
     case 'drill': {
-      const props = { onDone: addResult, onExit: home }
+      const props = { onDone: addResult, onSave: saveResult, onExit: home, onPlayingChange: setPlaying }
       body =
         screen.drill === 'words' ? <WordsDrill palaces={data.palaces} {...props} /> :
         screen.drill === 'names' ? <NamesDrill {...props} /> :
@@ -264,13 +282,12 @@ export default function App() {
           index={screen.index}
           palaces={data.palaces}
           onExit={home}
+          onCheck={(score) => {
+            recordReview(session.id, screen.index, score)
+            setReviewChecked(true)
+          }}
           onDone={(score) => {
-            setData((d) => ({
-              ...d,
-              sessions: d.sessions.map((s) =>
-                s.id !== session.id ? s : { ...s, reviews: s.reviews?.map((r, k) => (k === screen.index ? { ...r, doneAt: Date.now(), score } : r)) },
-              ),
-            }))
+            recordReview(session.id, screen.index, score)
             home()
           }}
         />
@@ -343,15 +360,6 @@ export default function App() {
             <button className="ghost" onClick={() => setScreen({ name: 'profile' })}>{account ? account.username : 'Profile'}</button>
           </div>
           <p className="muted small center-text">{weekCount} session{weekCount === 1 ? '' : 's'} this week</p>
-          <details className="card">
-            <summary>Coming next</summary>
-            <ul className="small">
-              <li>Mind maps, rebuilt as a step-by-step exercise</li>
-              <li>Speeches and key points (a talk as a palace)</li>
-              <li>Vocabulary and foreign words (keyword method)</li>
-              <li>A first-day baseline test across every skill</li>
-            </ul>
-          </details>
         </div>
       )
   }
@@ -373,7 +381,20 @@ export default function App() {
         <a className="site-link" href="https://will.dravenstott.com" aria-label="will.dravenstott.com" title="will.dravenstott.com">w.</a>
       </header>
       <main>{body}</main>
-      <footer className="muted small">Techniques inspired by <i>Unlimited Memory</i> by Kevin Horsley, explained in our own words. Faces are AI-generated people who don't exist, from the <a href="https://github.com/SelfishGene/SFHQ-dataset">SFHQ dataset</a> (MIT licence).</footer>
+      <div className="bottom">
+        {screen.name === 'home' && (
+          <details className="card">
+            <summary>Coming next</summary>
+            <ul className="small">
+              <li>Mind maps, rebuilt as a step-by-step exercise</li>
+              <li>Speeches and key points (a talk as a palace)</li>
+              <li>Vocabulary and foreign words (keyword method)</li>
+              <li>A first-day baseline test across every skill</li>
+            </ul>
+          </details>
+        )}
+        <footer className="muted small">Techniques inspired by <i>Unlimited Memory</i> by Kevin Horsley. Faces are AI-generated people who don't exist, from the <a href="https://github.com/SelfishGene/SFHQ-dataset">SFHQ dataset</a> (MIT licence).</footer>
+      </div>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NBackBlock, NBackChannel, SessionResult } from '../storage'
 import { newId } from '../storage'
 import { Card, Choice, Technique } from '../components/ui'
+import { useReportPlaying } from '../playing'
 
 // Letters chosen to sound distinct when spoken (the set used in the original studies).
 const LETTERS = ['C', 'H', 'K', 'L', 'Q', 'R', 'S', 'T']
@@ -95,15 +96,19 @@ interface Props {
   sound: boolean
   onSoundChange: (on: boolean) => void
   onDone: (r: SessionResult) => void
+  onSave?: (r: SessionResult) => void
   onExit: () => void
+  onPlayingChange?: (active: boolean) => void
 }
 
 type Phase = 'intro' | 'countdown' | 'running' | 'between' | 'done'
 
-export function NBackDrill({ startN, sound, onSoundChange, onDone, onExit }: Props) {
+export function NBackDrill({ startN, sound, onSoundChange, onDone, onSave, onExit, onPlayingChange }: Props) {
   const totalBlocks = SESSION_BLOCKS
   const [n, setN] = useState(startN)
   const [phase, setPhase] = useState<Phase>('intro')
+  useReportPlaying(phase !== 'intro' && phase !== 'done', onPlayingChange)
+  const round = useRef<{ id: string; at: number } | null>(null)
   const [count, setCount] = useState(3)
   const [block, setBlock] = useState<Block>(() => makeBlock(startN))
   const [t, setT] = useState(0)
@@ -154,6 +159,7 @@ export function NBackDrill({ startN, sound, onSoundChange, onDone, onExit }: Pro
       setN(nn)
       setBlock(makeBlock(nn))
       setPhase(all.length >= totalBlocks ? 'done' : 'between')
+      if (all.length >= totalBlocks) onSave?.(build(all, nn)) // finished: keep the result even if you leave now
     }, TRIAL_MS)
     return () => {
       clearTimeout(off)
@@ -187,26 +193,29 @@ export function NBackDrill({ startN, sound, onSoundChange, onDone, onExit }: Pro
     return () => window.removeEventListener('keydown', onKey)
   }, [press])
 
-  const finish = () => {
-    const hits = results.reduce((s, b) => s + b.position.hits + b.sound.hits, 0)
-    const targets = results.reduce((s, b) => s + b.position.hits + b.position.misses + b.sound.hits + b.sound.misses, 0)
-    const fa = results.reduce((s, b) => s + b.position.falseAlarms + b.sound.falseAlarms, 0)
-    onDone({
-      id: newId(),
+  // The same id every time, so saving at the end and again on Done counts as one game.
+  function build(blocks: NBackBlock[], nextN: number): SessionResult {
+    round.current ??= { id: newId(), at: Date.now() }
+    const hits = blocks.reduce((s, b) => s + b.position.hits + b.sound.hits, 0)
+    const targets = blocks.reduce((s, b) => s + b.position.hits + b.position.misses + b.sound.hits + b.sound.misses, 0)
+    const fa = blocks.reduce((s, b) => s + b.position.falseAlarms + b.sound.falseAlarms, 0)
+    return {
+      id: round.current.id,
       drill: 'nback',
       technique: 'nback',
-      at: Date.now(),
+      at: round.current.at,
       score: hits,
       total: targets + fa,
-      durationMs: results.reduce((s, b) => s + (BASE_TRIALS + b.n) * TRIAL_MS, 0),
+      durationMs: blocks.reduce((s, b) => s + (BASE_TRIALS + b.n) * TRIAL_MS, 0),
       nback: {
-        blocks: results,
-        maxN: Math.max(...results.map((b) => b.n)),
-        avgN: Math.round((results.reduce((s, b) => s + b.n, 0) / results.length) * 10) / 10,
-        nextN: n,
+        blocks,
+        maxN: Math.max(...blocks.map((b) => b.n)),
+        avgN: Math.round((blocks.reduce((s, b) => s + b.n, 0) / blocks.length) * 10) / 10,
+        nextN,
       },
-    })
+    }
   }
+  const finish = () => onDone(build(results, n))
 
   if (phase === 'intro') {
     return (
@@ -266,7 +275,7 @@ export function NBackDrill({ startN, sound, onSoundChange, onDone, onExit }: Pro
                 {results.length > 1 && <> · average {(results.reduce((s, b) => s + b.n, 0) / results.length).toFixed(1)}</>}
               </p>
             </Card>
-            <button className="primary" onClick={finish}>Save result</button>
+            <button className="primary" onClick={finish}>Done</button>
           </>
         )}
       </div>

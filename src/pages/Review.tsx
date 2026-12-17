@@ -9,12 +9,14 @@ export function Review({
   index,
   palaces,
   onDone,
+  onCheck,
   onExit,
 }: {
   session: SessionResult
   index: number
   palaces: Palace[]
   onDone: (score: number) => void
+  onCheck: (score: number) => void
   onExit: () => void
 }) {
   const p = session.payload
@@ -31,10 +33,11 @@ export function Review({
         ordered={p.technique !== 'none'}
         notes={session.notes}
         onSubmit={onDone}
+        onCheck={onCheck}
         onExit={onExit}
       />
     )
   }
-  if (p.kind === 'names') return <NamesRecall title={title} people={p.people} notes={session.notes} onSubmit={(s) => onDone(s)} onExit={onExit} />
-  return <NumbersRecall title={title} digits={p.digits} note={session.notes?.[0]} onSubmit={onDone} onExit={onExit} />
+  if (p.kind === 'names') return <NamesRecall title={title} people={p.people} notes={session.notes} onSubmit={(s) => onDone(s)} onCheck={(s) => onCheck(s)} onExit={onExit} />
+  return <NumbersRecall title={title} digits={p.digits} note={session.notes?.[0]} onSubmit={onDone} onCheck={onCheck} onExit={onExit} />
 }

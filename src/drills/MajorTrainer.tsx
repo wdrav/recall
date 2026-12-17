@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { MAJOR_CODE, PEGS, encodeWord } from '../data/major'
 import type { SessionResult } from '../storage'
 import { newId } from '../storage'
 import { Card, Choice, ScoreBanner, Technique, useElapsed, fmtTime } from '../components/ui'
+import { useReportPlaying } from '../playing'
 
 type Mode = 'digit-sound' | 'word-number' | 'number-word'
 const ROUNDS = 15
@@ -40,8 +41,10 @@ function makeQuestion(mode: Mode): Q {
   }
 }
 
-export function MajorTrainer({ onDone, onExit }: { onDone: (r: SessionResult) => void; onExit: () => void }) {
+export function MajorTrainer({ onDone, onSave, onExit, onPlayingChange }: { onDone: (r: SessionResult) => void; onSave?: (r: SessionResult) => void; onExit: () => void; onPlayingChange?: (active: boolean) => void }) {
   const [mode, setMode] = useState<Mode | null>(null)
+  const [finished, setFinished] = useState(false)
+  useReportPlaying(mode !== null && !finished, onPlayingChange)
   const [pick, setPick] = useState<Mode>('digit-sound')
 
   if (!mode) {
@@ -96,10 +99,10 @@ export function MajorTrainer({ onDone, onExit }: { onDone: (r: SessionResult) =>
     )
   }
 
-  return <MajorRounds mode={mode} onDone={onDone} onExit={onExit} />
+  return <MajorRounds mode={mode} onDone={onDone} onSave={(r) => { setFinished(true); onSave?.(r) }} onExit={onExit} />
 }
 
-function MajorRounds({ mode, onDone, onExit }: { mode: Mode; onDone: (r: SessionResult) => void; onExit: () => void }) {
+function MajorRounds({ mode, onDone, onSave, onExit }: { mode: Mode; onDone: (r: SessionResult) => void; onSave: (r: SessionResult) => void; onExit: () => void }) {
   const [round, setRound] = useState(0)
   const [q, setQ] = useState(() => makeQuestion(mode))
   const [answer, setAnswer] = useState('')
@@ -109,6 +112,12 @@ function MajorRounds({ mode, onDone, onExit }: { mode: Mode; onDone: (r: Session
   const done = round >= ROUNDS
   const elapsed = useElapsed(!done)
   const [finalMs, setFinalMs] = useState(0)
+  // The same id every time, so saving at the end and again on Done counts as one game.
+  const game = useRef<{ id: string; at: number } | null>(null)
+  const build = (ms: number): SessionResult => {
+    game.current ??= { id: newId(), at: Date.now() }
+    return { id: game.current.id, drill: 'major', technique: 'code', at: game.current.at, score, total: ROUNDS, durationMs: ms, notes: [mode] }
+  }
 
   if (done) {
     return (
@@ -125,11 +134,9 @@ function MajorRounds({ mode, onDone, onExit }: { mode: Mode; onDone: (r: Session
         )}
         <button
           className="primary"
-          onClick={() =>
-            onDone({ id: newId(), drill: 'major', technique: 'code', at: Date.now(), score, total: ROUNDS, durationMs: finalMs, notes: [mode] })
-          }
+          onClick={() => onDone(build(finalMs))}
         >
-          Save result
+          Done
         </button>
       </div>
     )
@@ -139,7 +146,10 @@ function MajorRounds({ mode, onDone, onExit }: { mode: Mode; onDone: (r: Session
     if (feedback) {
       const next = round + 1
       setRound(next)
-      if (next >= ROUNDS) setFinalMs(elapsed)
+      if (next >= ROUNDS) {
+        setFinalMs(elapsed)
+        onSave(build(elapsed)) // finished: keep the result even if you leave now
+      }
       setQ(makeQuestion(mode))
       setAnswer('')
       setFeedback(null)

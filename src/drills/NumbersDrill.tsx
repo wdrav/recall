@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { PEGS } from '../data/major'
 import type { SessionResult, Technique } from '../storage'
 import { newId, withReviews } from '../storage'
 import { Card, Choice, ScoreBanner, Technique as TechniqueBox, fmtTime, useElapsed } from '../components/ui'
+import { useReportPlaying } from '../playing'
 
 type NumTech = Extract<Technique, 'none' | 'major'>
 
@@ -14,10 +15,13 @@ function chunk(digits: string, size = 2) {
   return digits.match(new RegExp(`.{1,${size}}`, 'g')) ?? []
 }
 
-export function NumbersDrill({ onDone, onExit }: { onDone: (r: SessionResult) => void; onExit: () => void }) {
+export function NumbersDrill({ onDone, onSave, onExit, onPlayingChange }: { onDone: (r: SessionResult) => void; onSave?: (r: SessionResult) => void; onExit: () => void; onPlayingChange?: (active: boolean) => void }) {
   const [length, setLength] = useState(12)
   const [tech, setTech] = useState<NumTech>('major')
   const [digits, setDigits] = useState<string | null>(null)
+  const [finished, setFinished] = useState(false)
+  const round = useRef<{ id: string; at: number } | null>(null)
+  useReportPlaying(digits !== null && !finished, onPlayingChange)
 
   if (!digits) {
     return (
@@ -49,38 +53,44 @@ export function NumbersDrill({ onDone, onExit }: { onDone: (r: SessionResult) =>
     )
   }
 
+  // The same id every time, so saving on Check and again on Done counts as one game.
+  const build = (score: number, ms: number, notes: string[]): SessionResult => {
+    round.current ??= { id: newId(), at: Date.now() }
+    return withReviews({
+      id: round.current.id,
+      drill: 'numbers',
+      technique: tech,
+      at: round.current.at,
+      score,
+      total: digits.length,
+      durationMs: ms,
+      notes,
+      payload: { kind: 'numbers', digits },
+    })
+  }
+
   return (
     <NumbersSession
       digits={digits}
       tech={tech}
-      onFinish={(score, ms, notes) =>
-        onDone(
-          withReviews({
-            id: newId(),
-            drill: 'numbers',
-            technique: tech,
-            at: Date.now(),
-            score,
-            total: digits.length,
-            durationMs: ms,
-            notes,
-            payload: { kind: 'numbers', digits },
-          }),
-        )
-      }
+      onCheck={(score, ms, notes) => {
+        setFinished(true)
+        onSave?.(build(score, ms, notes))
+      }}
+      onFinish={(score, ms, notes) => onDone(build(score, ms, notes))}
       onExit={onExit}
     />
   )
 }
 
-function NumbersSession({ digits, tech, onFinish, onExit }: { digits: string; tech: NumTech; onFinish: (score: number, ms: number, notes: string[]) => void; onExit: () => void }) {
+function NumbersSession({ digits, tech, onFinish, onCheck, onExit }: { digits: string; tech: NumTech; onFinish: (score: number, ms: number, notes: string[]) => void; onCheck: (score: number, ms: number, notes: string[]) => void; onExit: () => void }) {
   const [phase, setPhase] = useState<'study' | 'recall'>('study')
   const [story, setStory] = useState('')
   const [showPegs, setShowPegs] = useState(false)
   const elapsed = useElapsed(phase === 'study')
   const [studyMs, setStudyMs] = useState(0)
 
-  if (phase === 'recall') return <NumbersRecall digits={digits} note={story} onSubmit={(s) => onFinish(s, studyMs, story ? [story] : [])} onExit={onExit} />
+  if (phase === 'recall') return <NumbersRecall digits={digits} note={story} onSubmit={(s) => onFinish(s, studyMs, story ? [story] : [])} onCheck={(s) => onCheck(s, studyMs, story ? [story] : [])} onExit={onExit} />
 
   const pairs = chunk(digits)
   return (
@@ -117,7 +127,7 @@ function NumbersSession({ digits, tech, onFinish, onExit }: { digits: string; te
 }
 
 /** Scores digit by digit, in position, stopping credit at nothing: each correct position counts. */
-export function NumbersRecall({ digits, note, onSubmit, onExit, title = 'Type the number' }: { digits: string; note?: string; onSubmit: (score: number) => void; onExit: () => void; title?: string }) {
+export function NumbersRecall({ digits, note, onSubmit, onCheck, onExit, title = 'Type the number' }: { digits: string; note?: string; onSubmit: (score: number) => void; onCheck?: (score: number) => void; onExit: () => void; title?: string }) {
   const [answer, setAnswer] = useState('')
   const [checked, setChecked] = useState(false)
   const clean = answer.replace(/\D/g, '')
@@ -153,10 +163,10 @@ export function NumbersRecall({ digits, note, onSubmit, onExit, title = 'Type th
         {!checked ? (
           <>
             <button className="ghost" onClick={onExit}>Quit</button>
-            <button className="primary" onClick={() => setChecked(true)}>Check</button>
+            <button className="primary" onClick={() => { setChecked(true); onCheck?.(score) }}>Check</button>
           </>
         ) : (
-          <button className="primary" onClick={() => onSubmit(score)}>Save result</button>
+          <button className="primary" onClick={() => onSubmit(score)}>Done</button>
         )}
       </div>
     </div>
