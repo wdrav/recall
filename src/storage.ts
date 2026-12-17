@@ -167,7 +167,7 @@ export const DRILL_LABEL: Record<DrillKind, string> = {
   words: 'Word lists',
   names: 'Names & faces',
   numbers: 'Numbers',
-  major: 'Major system code',
+  major: 'Number code',
   nback: 'Dual n-back',
 }
 

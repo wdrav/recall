@@ -96,7 +96,9 @@ button.small { padding: 6px 10px; min-height: 36px; }
 .technique-body p { margin: 8px 0; }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 14px; border-radius: 14px; }
+.tile-section { display: flex; flex-direction: column; gap: 8px; }
+.section-title { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; text-align: left; padding: 14px; border-radius: 14px; }
 .tile .last { color: var(--accent); margin-top: auto; }
 @media (max-width: 380px) { .tiles { grid-template-columns: 1fr; } }
 

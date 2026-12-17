@@ -23,12 +23,25 @@ type Screen =
   | { name: 'review'; sessionId: string; index: number }
   | { name: 'saved'; result: SessionResult }
 
-const DRILLS: { drill: DrillKind; blurb: string }[] = [
-  { drill: 'words', blurb: 'Lists with the story link or your memory palace.' },
-  { drill: 'names', blurb: 'Meet people, then they come back in a different order.' },
-  { drill: 'major', blurb: 'Learn the digit-to-sound code until it is automatic.' },
-  { drill: 'numbers', blurb: 'Memorize long numbers by turning them into pictures.' },
-  { drill: 'nback', blurb: 'Focus training: match squares and letters from n turns back.' },
+const SECTIONS: { title: string; drills: { drill: DrillKind; blurb: string }[] }[] = [
+  {
+    title: 'Learn the basics',
+    drills: [
+      { drill: 'major', blurb: 'Learn which letter sound each digit stands for: 0 = s, 1 = t, 2 = n…' },
+      { drill: 'words', blurb: 'Lists with the story link or your memory palace.' },
+    ],
+  },
+  {
+    title: 'Practice',
+    drills: [
+      { drill: 'names', blurb: 'Meet people, then they come back in a different order.' },
+      { drill: 'numbers', blurb: 'Memorize long numbers with the number code.' },
+    ],
+  },
+  {
+    title: 'Focus',
+    drills: [{ drill: 'nback', blurb: 'Match squares and letters from n turns back.' }],
+  },
 ]
 
 
@@ -307,18 +320,23 @@ export default function App() {
           {due.length === 0 && next && (
             <p className="muted small center-text">Next memory check: {new Date(next).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</p>
           )}
-          <div className="tiles">
-            {DRILLS.map((d) => {
-              const last = lastFor(d.drill)
-              return (
-                <button key={d.drill} className={`tile${d.drill === 'nback' ? ' wide' : ''}`} onClick={() => setScreen({ name: 'drill', drill: d.drill })}>
-                  <b>{DRILL_LABEL[d.drill]}</b>
-                  <span className="small muted">{d.blurb}</span>
-                  {last && <span className="small last">Last: {last.nback ? `${last.nback.maxN}-back` : `${last.score}/${last.total}`}</span>}
-                </button>
-              )
-            })}
-          </div>
+          {SECTIONS.map((section) => (
+            <section key={section.title} className="tile-section">
+              <h3 className="section-title">{section.title}</h3>
+              <div className="tiles">
+                {section.drills.map((d) => {
+                  const last = lastFor(d.drill)
+                  return (
+                    <button key={d.drill} className={`tile${section.drills.length === 1 ? ' wide' : ''}`} onClick={() => setScreen({ name: 'drill', drill: d.drill })}>
+                      <b>{DRILL_LABEL[d.drill]}</b>
+                      <span className="small muted">{d.blurb}</span>
+                      {last && <span className="small last">Last: {last.nback ? `${last.nback.maxN}-back` : `${last.score}/${last.total}`}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
           <div className="row">
             <button className="ghost" onClick={() => setScreen({ name: 'palaces' })}>Palaces</button>
             <button className="ghost" onClick={() => setScreen({ name: 'progress' })}>Progress</button>
