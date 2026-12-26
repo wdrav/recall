@@ -62,3 +62,7 @@ From the original plan (v1 → v2):
 - [ ] Spaced repetition for the Major system pegs (00–99)
 - [ ] Sync across devices (e.g. Supabase) instead of browser-only storage
 - [ ] AI feedback on how vivid your images are
+
+## Licence
+
+The code is released under the [MIT licence](LICENSE). The face images keep their own licence (see Credits).
